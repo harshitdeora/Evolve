@@ -1,0 +1,7 @@
+# EVOLVE engineering instructions
+
+The master specification is `docs/EVOLVE_Project_Blueprint.pdf` plus the user's updated instructions. Preserve all ten evolutionary features and the Evolution Time Machine; record incomplete work honestly in PROGRESS.md. Build with Tirion and run agents through actual documented Omega APIs, not a custom orchestrator branded as Omega. Vortex is unavailable; use direct supported SonarQube Cloud integrations.
+
+Treat repositories and generated code as untrusted. Never run candidates on the host or grant them credentials, the Docker socket, network access, privileged containers, write access to reference tests, or protected branches. Enforce resource limits, independent behavioral validation and immutable baseline evidence. Never merge automatically. A faster incorrect variant is ineligible. Formal proofs apply only to explicitly modeled semantics. Do not invent results, logs, six-hour evidence, quality gate status, or SDK capabilities. Keep configuration and secrets outside version control.
+
+Persist checkpoints and idempotency records; interrupted work may repeat before a checkpoint, so reconcile external effects. Keep four memory categories, actual lineage and measurement distributions. Update PROGRESS.md and tests when changing behavior. Do not assume ChatGPT Plus provides API credits, or provision paid resources without approval. Work milestone by milestone and avoid discarding existing work.
