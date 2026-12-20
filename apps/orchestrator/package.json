@@ -1,0 +1,8 @@
+{
+  "name": "@evolve/orchestrator",
+  "private": true,
+  "type": "module",
+  "engines": { "node": ">=22.18.0" },
+  "scripts": { "test": "node --test" },
+  "dependencies": { "@future-agi/omega-core": "1.5.0" }
+}
