@@ -13,6 +13,8 @@ The event [rules](https://www.wemakedevs.org/hackathons/nightshift/rules) requir
 
 ## Current development checks
 
+For the local interface, install Node.js 22.18+ and Python 3.10+, run `npm --prefix apps/web ci` once, then run `python scripts/start_local.py` from the repository root. Open `http://127.0.0.1:3000` and press Ctrl+C in the terminal to stop. The command creates `runs/local.sqlite` and starts the web development server and loopback API. Repository inspection works for public GitHub repositories. Run creation and autonomous execution are still under development.
+
 The repository is an incomplete foundation, not a deployable autonomous engine. Python's standard library runs the isolated primitive tests:
 
 ```powershell

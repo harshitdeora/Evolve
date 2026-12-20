@@ -12,6 +12,7 @@ import sqlite3
 from urllib.parse import unquote, urlsplit
 
 from reporting.morning import _evidence
+from integrations.github.public import inspect_repository, RepositoryError
 
 
 # Store currently only creates runs in this state. Unknown states are not echoed:
@@ -282,6 +283,16 @@ class Handler(BaseHTTPRequestHandler):
                 self.respond(503, {"error": "Persisted state unavailable"})
             return
         segments = parts.path.split("/")
+        if not parts.query and len(segments) == 4 and segments[:2] == ["", "repositories"]:
+            try:
+                result = inspect_repository(segments[2], segments[3])
+            except ValueError:
+                self.respond(400, {"error": "Invalid GitHub repository"})
+            except RepositoryError:
+                self.respond(502, {"error": "Repository unavailable or GitHub access is limited"})
+            else:
+                self.respond(200, result)
+            return
         if (parts.query or len(segments) not in (3, 4) or segments[0:2] != ["", "runs"]
                 or not segments[2] or (len(segments) == 4 and segments[3] not in ("variants", "report", "strategy-memory", "memory-summary", "verification-summary"))):
             self.respond(404, {"error": "Not found"})
