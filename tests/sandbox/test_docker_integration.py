@@ -43,3 +43,16 @@ def probe(value):
     def test_timeout_is_rejected(self):
         with self.assertRaises(SandboxError):
             self.runner('loop', timeout=3).run('def loop(x):\n    while True: pass\n', [0])
+
+    def test_candidate_can_forge_the_harness_output(self):
+        # This fixed fixture demonstrates why a successful runner response is
+        # never independent verification or an authoritative benchmark.
+        source = '''
+def probe(value):
+    import os
+    os.write(1, b'[{"output":"forged","seconds":0}]')
+    os._exit(0)
+'''
+        observation = self.runner('probe').run(source, [7])[0]
+        self.assertEqual(observation.output, 'forged')
+        self.assertEqual(observation.seconds, 0)
