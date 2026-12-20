@@ -9,7 +9,8 @@ const plain = (v) => v !== null && typeof v === 'object' && !Array.isArray(v) &&
 const id = (v) => typeof v === 'string' && /^[A-Za-z0-9_-]{1,64}$/.test(v);
 
 export function validatePreparation(input) {
-  if (!plain(input) || Object.keys(input).sort().join(',') !== 'baselineCommit,repository,sources' ||
+  if (!plain(input) || !['baselineCommit,repository,sources', 'baselineCommit,inputDomain,repository,sources'].includes(Object.keys(input).sort().join(',')) ||
+      ('inputDomain' in input && input.inputDomain !== 'json') ||
       ![input.repository, input.baselineCommit].every(v => typeof v === 'string' && v.trim() && v.length <= 256) || !plain(input.sources)) throw new Error('Invalid preparation input');
   const entries = Object.entries(input.sources);
   if (entries.length < 1 || entries.length > 20) throw new Error('Invalid preparation sources');

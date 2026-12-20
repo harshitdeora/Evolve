@@ -18,7 +18,7 @@ def main():
             raise ValueError('invalid mode')
         result = (prepare_evolution if evolution else prepare)(
             store, request['runId'], request['repository'],
-            request['baselineCommit'], request['sources'])
+            request['baselineCommit'], request['sources'], input_domain=request.get('inputDomain'))
         prepared = result['prepared'] if evolution else result
         summary = {'baselines': len(prepared['baselines']),
                    'candidates': len(prepared['candidates']),

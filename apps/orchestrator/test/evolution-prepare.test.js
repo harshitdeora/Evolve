@@ -12,12 +12,26 @@ const input = { repository: 'test', baselineCommit: 'abc', sources: { 'a.py': 'd
 
 test('evolution preparation accepts only bounded inert snapshot input', () => {
   validateEvolutionPreparation(input);
+  validateEvolutionPreparation({ ...input, inputDomain: 'json' });
   for (const invalid of [
     null, {}, { ...input, repository: '' }, { ...input, baselineCommit: '' },
-    { ...input, issues: [] }, { ...input, maxPairs: 1 },
+    { ...input, issues: [] }, { ...input, maxPairs: 1 }, { ...input, inputDomain: 'anything' },
     ...[{}, { '../a.py': '' }, { 'C:/a.py': '' }, { 'a.py': 'x'.repeat(100001) },
       { 'a.py': '\ud800' }, { 'a.py': 42 }].map(sources => ({ ...input, sources }))
   ]) assert.throws(() => validateEvolutionPreparation(invalid));
+});
+
+test('real Omega carries an explicit JSON-domain assertion into preparation', async t => {
+  const omega = await loadOmega();
+  const python = execFileSync('python', ['-c', 'import sys; print(sys.executable)'], { encoding: 'utf8' }).trim();
+  const dir = mkdtempSync(join(process.cwd(), '.test-json-prepare-'));
+  const store = new CheckpointStore(join(dir, 'omega.sqlite'));
+  t.after(() => { store.close(); rmSync(dir, { recursive: true, force: true, maxRetries: 3, retryDelay: 100 }); });
+  const app = createEvolutionPreparationOrchestrator({ omega, store, python, database: join(dir, 'pipeline.sqlite') });
+  const source = 'def unique(values):\n    result = []\n    for value in values:\n        if value not in result:\n            result.append(value)\n    return result\n';
+  const result = (await app.start({ ...input, sources: { 'a.py': source }, inputDomain: 'json' }, 'json-run')).result;
+  assert.equal(result.status, 'succeeded');
+  assert.equal(result.output.content.candidates, 1);
 });
 
 test('real Omega evolution preparation reconciles SQLite on validation checkpoint resume', async t => {
