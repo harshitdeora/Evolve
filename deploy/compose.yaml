@@ -1,0 +1,45 @@
+# Linux Docker Engine only: host networking preserves the API's loopback bind.
+services:
+  api:
+    build:
+      context: ../backend
+      dockerfile: ../deploy/api.Dockerfile
+    network_mode: host
+    user: "10001:10001"
+    read_only: true
+    cap_drop: [ALL]
+    security_opt: [no-new-privileges:true]
+    pids_limit: 64
+    mem_limit: 256m
+    cpus: 1.0
+    tmpfs:
+      - /tmp:rw,noexec,nosuid,nodev,size=16m
+    volumes:
+      - type: bind
+        source: ${EVOLVE_DATABASE:?Set EVOLVE_DATABASE to an absolute path to an existing SQLite snapshot}
+        target: /data/state.db
+        read_only: true
+        bind:
+          create_host_path: false
+    command: ["--database", "/data/state.db", "--port", "8000", "--origin", "http://127.0.0.1:3000"]
+    restart: "no"
+  web:
+    build:
+      context: ../apps/web
+      dockerfile: ../../deploy/web.Dockerfile
+    network_mode: host
+    user: "10001:10001"
+    read_only: true
+    cap_drop: [ALL]
+    security_opt: [no-new-privileges:true]
+    pids_limit: 128
+    mem_limit: 512m
+    cpus: 1.0
+    tmpfs:
+      - /tmp:rw,noexec,nosuid,nodev,size=32m
+    environment:
+      NODE_ENV: production
+      NEXT_TELEMETRY_DISABLED: "1"
+      HOME: /tmp
+    command: ["node_modules/.bin/next", "start", "--hostname", "127.0.0.1", "--port", "3000"]
+    restart: "no"

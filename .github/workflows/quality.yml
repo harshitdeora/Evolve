@@ -1,0 +1,72 @@
+name: Quality
+on:
+  push:
+    branches: [main]
+  pull_request:
+    types: [opened, synchronize, reopened]
+permissions:
+  contents: read
+jobs:
+  test-and-scan:
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v6
+        with:
+          fetch-depth: 0
+          persist-credentials: false
+      - uses: actions/setup-python@v6
+        with:
+          python-version: '3.12'
+      - name: Install test dependencies
+        run: python -m pip install coverage -r verification/requirements.txt
+      - name: Run Python tests and create coverage report
+        run: |
+          coverage run --source=engine,database,backend,sandbox,verification,learning,reporting,discovery,benchmarks,integrations,mutations,immune,pipeline,workloads,selection,islands,cli,validation,profiling -m unittest discover -s tests/engine -v
+          coverage run --append --source=engine,database,backend,sandbox,verification,learning,reporting,discovery,benchmarks,integrations,mutations,immune,pipeline,workloads,selection,islands,cli,validation,profiling -m unittest discover -s tests/database -v
+          coverage run --append --source=engine,database,backend,sandbox,verification,learning,reporting,discovery,benchmarks,integrations,mutations,immune,pipeline,workloads,selection,islands,cli,validation,profiling -m unittest discover -s tests/backend -v
+          coverage run --append --source=engine,database,backend,sandbox,verification,learning,reporting,discovery,benchmarks,integrations,mutations,immune,pipeline,workloads,selection,islands,cli,validation,profiling -m unittest discover -s tests/sandbox -v
+          coverage run --append --source=engine,database,backend,sandbox,verification,learning,reporting,discovery,benchmarks,integrations,mutations,immune,pipeline,workloads,selection,islands,cli,validation,profiling -m unittest discover -s tests/verification -v
+          coverage run --append --source=engine,database,backend,sandbox,verification,learning,reporting,discovery,benchmarks,integrations,mutations,immune,pipeline,workloads,selection,islands,cli,validation,profiling -m unittest discover -s tests/learning -v
+          coverage run --append --source=engine,database,backend,sandbox,verification,learning,reporting,discovery,benchmarks,integrations,mutations,immune,pipeline,workloads,selection,islands,cli,validation,profiling -m unittest discover -s tests/reporting -v
+          coverage run --append --source=engine,database,backend,sandbox,verification,learning,reporting,discovery,benchmarks,integrations,mutations,immune,pipeline,workloads,selection,islands,cli,validation,profiling -m unittest discover -s tests/discovery -v
+          coverage run --append --source=engine,database,backend,sandbox,verification,learning,reporting,discovery,benchmarks,integrations,mutations,immune,pipeline,workloads,selection,islands,cli,validation,profiling -m unittest discover -s tests/benchmarks -v
+          coverage run --append --source=engine,database,backend,sandbox,verification,learning,reporting,discovery,benchmarks,integrations,mutations,immune,pipeline,workloads,selection,islands,cli,validation,profiling -m unittest discover -s tests/integrations/sonar -v
+          coverage run --append --source=engine,database,backend,sandbox,verification,learning,reporting,discovery,benchmarks,integrations,mutations,immune,pipeline,workloads,selection,islands,cli,validation,profiling -m unittest discover -s tests/mutations -v
+          coverage run --append --source=engine,database,backend,sandbox,verification,learning,reporting,discovery,benchmarks,integrations,mutations,immune,pipeline,workloads,selection,islands,cli,validation,profiling -m unittest discover -s tests/immune -v
+          coverage run --append --source=engine,database,backend,sandbox,verification,learning,reporting,discovery,benchmarks,integrations,mutations,immune,pipeline,workloads,selection,islands,cli,validation,profiling -m unittest discover -s tests/pipeline -v
+          coverage run --append --source=engine,database,backend,sandbox,verification,learning,reporting,discovery,benchmarks,integrations,mutations,immune,pipeline,workloads,selection,islands,cli,validation,profiling -m unittest discover -s tests/workloads -v
+          coverage run --append --source=engine,database,backend,sandbox,verification,learning,reporting,discovery,benchmarks,integrations,mutations,immune,pipeline,workloads,selection,islands,cli,validation,profiling -m unittest discover -s tests/integrations/github -v
+          coverage run --append --source=engine,database,backend,sandbox,verification,learning,reporting,discovery,benchmarks,integrations,mutations,immune,pipeline,workloads,selection,islands,cli,validation,profiling -m unittest discover -s tests/selection -v
+          coverage run --append --source=engine,database,backend,sandbox,verification,learning,reporting,discovery,benchmarks,integrations,mutations,immune,pipeline,workloads,selection,islands,cli,validation,profiling -m unittest discover -s tests/islands -v
+          coverage run --append --source=engine,database,backend,sandbox,verification,learning,reporting,discovery,benchmarks,integrations,mutations,immune,pipeline,workloads,selection,islands,cli,validation,profiling -m unittest discover -s tests/cli -v
+          coverage run --append --source=engine,database,backend,sandbox,verification,learning,reporting,discovery,benchmarks,integrations,mutations,immune,pipeline,workloads,selection,islands,cli,validation,profiling -m unittest discover -s tests/recovery -v
+          coverage run --append --source=engine,database,backend,sandbox,verification,learning,reporting,discovery,benchmarks,integrations,mutations,immune,pipeline,workloads,selection,islands,cli,validation,profiling -m unittest discover -s tests/validation -v
+          coverage run --append --source=engine,database,backend,sandbox,verification,learning,reporting,discovery,benchmarks,integrations,mutations,immune,pipeline,workloads,selection,islands,cli,validation,profiling -m unittest discover -s tests/deploy -v
+          coverage run --append --source=engine,database,backend,sandbox,verification,learning,reporting,discovery,benchmarks,integrations,mutations,immune,pipeline,workloads,selection,islands,cli,validation,profiling -m unittest discover -s tests/profiling -v
+          coverage run --append --source=engine,database,backend,sandbox,verification,learning,reporting,discovery,benchmarks,integrations,mutations,immune,pipeline,workloads,selection,islands,cli,validation,profiling -m unittest discover -s tests/scripts -v
+          coverage xml
+      - name: SonarQube Cloud
+        if: github.event_name != 'pull_request' || github.event.pull_request.head.repo.fork == false
+        uses: SonarSource/sonarqube-scan-action@v7
+        env:
+          SONAR_TOKEN: ${{ secrets.SONAR_TOKEN }}
+  node-checks:
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v6
+        with:
+          persist-credentials: false
+      - uses: actions/setup-node@v6
+        with:
+          node-version: '22'
+      - name: Install and test Omega adapter
+        working-directory: apps/orchestrator
+        run: |
+          npm ci
+          npm test
+      - name: Install, test and build frontend
+        working-directory: apps/web
+        run: |
+          npm ci
+          node --test lineage.test.mjs views.test.mjs verification-summary.test.mjs run-report.test.mjs run-status.test.mjs report-integration.test.mjs
+          npm run build
