@@ -1,5 +1,10 @@
 # Progress
 
+## Local verification update (2026-12-20)
+- Added `scripts/test_python.py` to discover each Python test directory, including nested integration suites; ordinary unittest discovery at `tests/` finds zero tests. All 23 directories passed with optional checks skipped; after installing Z3, all 6 verification and 11 pipeline verification tests passed. All 14 Omega adapter tests passed. The Docker daemon was unavailable. Web dependency installation was interrupted after several minutes of slow downloads, so the web build was not verified. This does not complete the autonomous execution pipeline.
+- Added an explicitly synthetic, non-executing Omega demo command and fixture. A real local run prepared one baseline, two proposals and one crossover; none is verified. After starting Docker Desktop, the four catalog command tests passed including one real-container sampled comparison using the locally provisioned pinned Python image. This is not a verified optimization, autonomous shift or recovery demonstration. The earlier uncertain reservation remains untouched.
+- The 16 frontend tests and Next.js production build passed after dependencies finished installing. The backend's run and lineage readers returned the four persisted demo variants. These checks do not establish the missing autonomous workflow or a complete browser end-to-end run.
+
 ## Handoff: implemented and remaining
 
 **Implemented:** bounded static discovery, mutation and crossover preparation; SQLite persistence and lease fencing; experimental Docker isolation and recovery primitives; sampled validation and parent-clock benchmarks; standalone Pareto selection and scoped memory; genuine Omega static-preparation workflows; a loopback read-only API and frontend; mocked GitHub and SonarQube integrations; and deployment configuration. The milestone entries below distinguish real tests from mocked or sampled results.
