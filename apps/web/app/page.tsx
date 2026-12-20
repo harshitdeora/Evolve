@@ -1,6 +1,7 @@
 'use client';
 
 import { useCallback, useEffect, useRef, useState } from 'react';
+import { Lab } from './lab';
 import { Lineage } from './lineage';
 import { RunReport } from './run-report';
 import { RunStatus } from './run-status';
@@ -24,10 +25,6 @@ export default function Home() {
   const [message, setMessage] = useState('');
   const [truncated, setTruncated] = useState(false);
   const [selected, setSelected] = useState<'summary' | 'history' | 'verification'>('summary');
-  const [repositoryUrl, setRepositoryUrl] = useState('');
-  const [repository, setRepository] = useState<{repository:string; default_branch:string; language:string | null; size_kb:number} | null>(null);
-  const [repositoryState, setRepositoryState] = useState<'idle' | 'loading' | 'error'>('idle');
-  const [repositoryError, setRepositoryError] = useState('');
   const request = useRef(0);
 
   const load = useCallback(async (id: string) => {
@@ -70,38 +67,21 @@ export default function Home() {
   const variants = lineage?.variants ?? [];
   const candidateCount = variants.filter((item: { generation: number }) => item.generation > 0).length;
 
-  async function inspectRepository(event: React.FormEvent<HTMLFormElement>) {
-    event.preventDefault();
-    const match = /^https:\/\/github\.com\/([A-Za-z0-9][A-Za-z0-9-]{0,38})\/([A-Za-z0-9_.-]{1,100})\/?$/.exec(repositoryUrl.trim());
-    setRepository(null);
-    if (!match || match[2] === '.' || match[2] === '..' || match[2].toLowerCase().endsWith('.git')) {
-      setRepositoryError('Enter a GitHub repository URL such as https://github.com/owner/repository.'); setRepositoryState('error'); return;
-    }
-    if (!api) { setRepositoryError('The local API is not configured.'); setRepositoryState('error'); return; }
-    setRepositoryState('loading'); setRepositoryError('');
-    try {
-      const response = await fetch(`${api}/repositories/${encodeURIComponent(match[1])}/${encodeURIComponent(match[2])}`);
-      if (!response.ok) throw new Error();
-      const data: unknown = await response.json();
-      if (!data || typeof data !== 'object' || !('repository' in data) || typeof data.repository !== 'string' || !('default_branch' in data) || typeof data.default_branch !== 'string' || !('size_kb' in data) || typeof data.size_kb !== 'number' || !('language' in data) || (data.language !== null && typeof data.language !== 'string')) throw new Error();
-      setRepository({repository: data.repository, default_branch: data.default_branch, size_kb: data.size_kb, language: data.language}); setRepositoryState('idle');
-    } catch { setRepositoryError('Could not access this public repository. Check the URL and GitHub access.'); setRepositoryState('error'); }
-  }
-
   return <main className="shell">
     <header className="header"><a className="brand" href="/" aria-label="EVOLVE home"><Mark/><span>EVOLVE<small>SOFTWARE EVOLUTION LAB</small></span></a><span className="local-badge"><i/> LOCAL WORKSPACE</span></header>
     <div className="content">
-      <div className="heading"><div><div className="eyebrow"><span>✳</span> AUTONOMOUS SOFTWARE EVOLUTION ENGINE</div><h1>Command <em>center.</em></h1><p>Review your run, explore proposed changes, and see the evidence in one place.</p></div><div className="heading-mark" aria-hidden="true"><Mark/></div></div>
-      <section className="repo-panel"><span className="overline">REPOSITORY</span><h2>Inspect a GitHub repository</h2><p>Check a public repository before preparing an evolution run.</p><form className="repo-form" onSubmit={inspectRepository}><label className="sr-only" htmlFor="repository-url">GitHub repository URL</label><input id="repository-url" type="url" placeholder="https://github.com/owner/repository" value={repositoryUrl} onChange={event => setRepositoryUrl(event.target.value)} required/><button className="button secondary" disabled={repositoryState === 'loading'}>{repositoryState === 'loading' ? 'Checking…' : 'Check repository'}</button></form>{repositoryError && <p role="alert">{repositoryError}</p>}{repository && <div className="repo-result"><strong>{repository.repository}</strong><span>Default branch: {repository.default_branch}</span><span>Language: {repository.language ?? 'Not detected'}</span><span>Size: {repository.size_kb} KB</span><p>Repository inspection is available. Starting an evolution from this page is still being implemented.</p></div>}</section>
-      <section className="run-picker" aria-label="Select a run"><div><span className="overline">YOUR RUN</span><h2>{runs.length ? 'Select a run' : 'Connect a run'}</h2><p>{runs.length ? 'Choose a run from the connected local database.' : 'Prepare a repository run to see its results here.'}</p></div><div className="picker-actions">{runs.length > 0 && <label className="sr-only" htmlFor="run">Select run</label>}{runs.length > 0 && <select id="run" value={runId} onChange={event => { setRunId(event.target.value); void load(event.target.value); }}>{runs.map(run => <option key={run.id} value={run.id}>{run.id}</option>)}</select>}<button className="button secondary" onClick={() => void refresh()} disabled={state === 'loading'}>{state === 'loading' ? 'Loading…' : 'Refresh'} <span>↻</span></button></div></section>
+      <div className="heading"><div><div className="eyebrow"><span>✳</span> AUTONOMOUS SOFTWARE EVOLUTION ENGINE</div><h1>Command <em>center.</em></h1><p>Connect a repository, compare candidates and review measured improvements.</p></div><div className="heading-mark" aria-hidden="true"><Mark/></div></div>
+      <Lab/>
+      {runs.length>0 && <>
+      <section className="run-picker" aria-label="Select a run"><div><span className="overline">ARCHIVED PREPARATIONS</span><h2>{runs.length ? 'Select a run' : 'Connect a run'}</h2><p>{runs.length ? 'Choose a run from the connected local database.' : 'Prepare a repository run to see its results here.'}</p></div><div className="picker-actions">{runs.length > 0 && <label className="sr-only" htmlFor="run">Select run</label>}{runs.length > 0 && <select id="run" value={runId} onChange={event => { setRunId(event.target.value); void load(event.target.value); }}>{runs.map(run => <option key={run.id} value={run.id}>{run.id}</option>)}</select>}<button className="button secondary" onClick={() => void refresh()} disabled={state === 'loading'}>{state === 'loading' ? 'Loading…' : 'Refresh'} <span>↻</span></button></div></section>
       {truncated && <p className="list-note">Only a limited number of recent runs are shown.</p>}
       {state === 'error' && <div className="notice error" role="alert"><strong>Connection unavailable</strong><p>{message}</p><button onClick={() => void refresh()}>Try again</button></div>}
-      {state === 'ready' && !result && <section className="empty"><div className="empty-icon">⌁</div><h2>No runs yet</h2><p>Use the repository preparation command to create a run, then connect its database to the local API and refresh this page.</p><details><summary>How to prepare a run</summary><p>From the EVOLVE folder, use the Git-backed preparation command described in <code>apps/orchestrator/README.md</code>. Start the API with the database path printed by the command.</p></details></section>}
       {result && <>
         <div className="section-title"><div><span className="overline">RUN OVERVIEW</span><h2>Your current run<span>.</span></h2></div><span className="live-label"><i/> STORED DATA</span></div>
         <div className="metrics"><article><span>RUN STATUS</span><strong>Recorded</strong><p>Run metadata is available</p></article><article><span>PROPOSED VARIANTS</span><strong>{lineage ? candidateCount : '—'}</strong><p>Not yet verified</p></article><article><span>VERIFICATION</span><strong>Review</strong><p>See recorded checks below</p></article><article><span>IMPROVEMENTS</span><strong>—</strong><p>No verified result available</p></article></div>
-        <div className="notice"><span className="notice-icon">i</span><div><strong>Preparation results</strong><p>These records do not confirm an optimization or an active autonomous run. Creating and running a full evolution from the interface is not available yet.</p></div></div>
-        <section className="details-panel"><div className="panel-heading"><div><span className="overline">EXPLORE YOUR RUN</span><h2>Run details<span>.</span></h2><p>Everything available for this run, in one place.</p></div></div><nav className="tabs" aria-label="Run details"><button className={selected === 'summary' ? 'active' : ''} onClick={() => setSelected('summary')} aria-current={selected === 'summary' ? 'page' : undefined}>Summary</button><button className={selected === 'history' ? 'active' : ''} onClick={() => setSelected('history')} aria-current={selected === 'history' ? 'page' : undefined}>Evolution history</button><button className={selected === 'verification' ? 'active' : ''} onClick={() => setSelected('verification')} aria-current={selected === 'verification' ? 'page' : undefined}>Verification</button></nav><div className="details-content">{selected === 'summary' ? <><h3>Run status</h3><RunStatus data={result.status}/><details><summary>View full activity report</summary><RunReport data={result.report}/></details></> : selected === 'history' ? <><h3>Evolution history</h3><Lineage data={result.variants}/></> : <><h3>Verification</h3><VerificationSummary data={result.verification}/></>}</div></section>
+        <div className="notice"><span className="notice-icon">i</span><div><strong>Preparation results</strong><p>These records do not confirm an optimization or an active autonomous run. </p></div></div>
+        <section className="details-panel"><div className="panel-heading"><div><span className="overline">EXPLORE ARCHIVED PREPARATIONS</span><h2>Run details<span>.</span></h2><p>Everything available for this run, in one place.</p></div></div><nav className="tabs" aria-label="Run details"><button className={selected === 'summary' ? 'active' : ''} onClick={() => setSelected('summary')} aria-current={selected === 'summary' ? 'page' : undefined}>Summary</button><button className={selected === 'history' ? 'active' : ''} onClick={() => setSelected('history')} aria-current={selected === 'history' ? 'page' : undefined}>Evolution history</button><button className={selected === 'verification' ? 'active' : ''} onClick={() => setSelected('verification')} aria-current={selected === 'verification' ? 'page' : undefined}>Verification</button></nav><div className="details-content">{selected === 'summary' ? <><h3>Run status</h3><RunStatus data={result.status}/><details><summary>View full activity report</summary><RunReport data={result.report}/></details></> : selected === 'history' ? <><h3>Evolution history</h3><Lineage data={result.variants}/></> : <><h3>Verification</h3><VerificationSummary data={result.verification}/></>}</div></section>
+      </>}
       </>}
       <footer><span><Mark/> EVOLVE</span><span>YOUR LOCAL SOFTWARE EVOLUTION LAB</span></footer>
     </div>

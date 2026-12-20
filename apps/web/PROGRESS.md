@@ -1,5 +1,7 @@
 # Web progress
 
+See the [website execution and recovery update](../../PROGRESS.md) and [startup guide](../../README.md) for the current local workflow. The following entries describe earlier work.
+
 The responsive workspace uses the backend's documented read-only run, variants and report endpoints when `NEXT_PUBLIC_API_URL` is configured at build time. Browser access requires the backend's exact trusted CORS origin. A configured URL does not establish backend health. The immune and Pareto views show the raw variants response, not specialized analysis.
 
 The laboratory and time-machine views provide an interactive SVG graph of returned stored variants and parent links, with filtering, selection and zoom. Missing parents and omitted-record counts are disclosed. This is not replay, a diff, evaluation evidence or a correctness finding.
