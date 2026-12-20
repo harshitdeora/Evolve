@@ -1,108 +1,86 @@
 'use client';
 
-import { useRef, useState } from 'react';
+import { useCallback, useEffect, useRef, useState } from 'react';
 import { Lineage } from './lineage';
-import { VerificationSummary } from './verification-summary';
 import { RunReport } from './run-report';
 import { RunStatus } from './run-status';
-import { additionalViews, endpointForView, memorySummary, strategyMemoryCount } from './workspace-views.mjs';
+import { VerificationSummary } from './verification-summary';
+import { parseLineage } from './lineage-model.mjs';
 
-type View = 'overview' | 'configure' | 'command' | 'laboratory' | 'immune' | 'pareto' | 'knowledge' | 'time-machine' | 'report' | 'adversarial' | 'universes' | 'formal' | 'strategy' | 'history' | 'workloads' | 'pr-review' | 'repository';
-const views: { id: View; label: string; icon: string; description: string }[] = [
-  { id: 'overview', label: 'Overview', icon: '◫', description: 'Your evolution workspace' },
-  { id: 'configure', label: 'Configure', icon: '⊞', description: 'Prepare an evolution run' },
-  { id: 'command', label: 'Command center', icon: '◉', description: 'Inspect a run and its current state' },
-  { id: 'laboratory', label: 'Evolution lab', icon: '⌘', description: 'Explore candidate variants' },
-  { id: 'immune', label: 'Immune system', icon: '◇', description: 'Review verification and failures' },
-  { id: 'pareto', label: 'Pareto explorer', icon: '⌁', description: 'Understand candidate tradeoffs' },
-  { id: 'knowledge', label: 'Knowledge base', icon: '▤', description: 'Explore accumulated learning' },
-  { id: 'time-machine', label: 'Time machine', icon: '◷', description: 'Explore evolution through time' },
-  { id: 'report', label: 'Morning report', icon: '▥', description: 'Review the outcomes of a run' },
-  { id: 'strategy', label: 'Strategy memory', icon: '⌁', description: 'Inspect persisted strategy memory' },
-  { id: 'formal', label: 'Verification summary', icon: '⊢', description: 'Inspect recorded verification outcomes' },
-  ...additionalViews as { id: View; label: string; icon: string; description: string }[],
-];
-const steps = [
-  ['01', 'Discover', 'Find opportunities', 'Identify the parts of your code worth improving.'],
-  ['02', 'Evolve', 'Explore possibilities', 'Generate and compare candidate changes.'],
-  ['03', 'Verify', 'Keep what works', 'Evaluate candidates against evidence and constraints.'],
-  ['04', 'Learn', 'Carry knowledge forward', 'Use outcomes to inform the next iteration.'],
-];
+type Run = { id: string; status: string | null };
+type Result = { status: unknown; variants: unknown; report: unknown; verification: unknown };
+const api = process.env.NEXT_PUBLIC_API_URL?.replace(/\/$/, '');
+const uuid = /^[0-9a-f]{8}-[0-9a-f]{4}-[45][0-9a-f]{3}-[89ab][0-9a-f]{3}-[0-9a-f]{12}$/;
 
 function Mark() {
-  return <svg className="mark" viewBox="0 0 32 32" fill="none" aria-hidden="true"><path d="M8 3c0 6 16 8 16 13S8 23 8 29M24 3c0 6-16 8-16 13s16 7 16 13" stroke="currentColor" strokeWidth="2.2" strokeLinecap="round"/><path d="M10 7h12M10 25h12M9 16h14" stroke="currentColor" strokeWidth="1" opacity=".65"/></svg>;
-}
-
-function Helix() {
-  return <svg viewBox="0 0 450 450" className="helix" fill="none" aria-hidden="true">
-    <circle cx="225" cy="225" r="181" stroke="#1a403b"/><circle cx="225" cy="225" r="142" stroke="#15332f" strokeDasharray="3 8"/><circle cx="225" cy="225" r="102" stroke="#15332f"/>
-    <path d="M0 225h450M225 0v450" stroke="#18312e" strokeDasharray="3 8"/>
-    <path d="M166 63C166 127 285 135 285 202S166 275 166 346" stroke="#50e8b4" strokeWidth="4"/><path d="M284 63C284 127 165 135 165 202S284 275 284 346" stroke="#8ab4aa" strokeWidth="4"/>
-    {[83,105,128,151,174,197,220,243,266,289,312,335].map((y,i) => { const w = 45 * Math.abs(Math.cos((y-63)/283*Math.PI*2)); return <path key={y} d={`M${225-w} ${y} H${225+w}`} stroke={i % 2 ? '#2d806c' : '#37695e'} strokeWidth="1.5"/>; })}
-    <circle cx="166" cy="63" r="5" fill="#6df3c2"/><circle cx="285" cy="202" r="5" fill="#6df3c2"/><circle cx="166" cy="346" r="5" fill="#6df3c2"/>
-  </svg>;
-}
-
-function StrategyMemory({ data }: { data: unknown }) {
-  const count = strategyMemoryCount(data);
-  if (count === null) {
-    return <p>Strategy memory data is unavailable or invalid.</p>;
-  }
-  return <><h3>{count} persisted strategy-category {count === 1 ? 'record' : 'records'}</h3><p>Repository-wide count associated with this run, across all targets and baselines. Records are not necessarily produced by strategy learning; their contents and provenance are not verified. This is not a count of verified outcomes or a strategy ranking.</p></>;
-}
-
-function KnowledgeMemory({ data }: { data: unknown }) {
-  const counts = memorySummary(data);
-  if (counts === null) return <p>Memory summary is unavailable or invalid.</p>;
-  return <><h3>Persisted repository memory</h3><p>Counts cover this run's repository across targets and baselines. Records and their provenance are not authenticated; these counts do not establish learning, correctness, or improvement.</p><ul>{Object.entries(counts).map(([category, count]) => <li key={category}>{category}: {count as number}</li>)}</ul></>;
+  return <svg viewBox="0 0 32 32" fill="none" aria-hidden="true"><path d="M8 3c0 6 16 8 16 13S8 23 8 29M24 3c0 6-16 8-16 13s16 7 16 13M10 7h12M9 16h14M10 25h12" stroke="currentColor" strokeWidth="1.8" strokeLinecap="round"/></svg>;
 }
 
 export default function Home() {
-  const [view, setView] = useState<View>('overview');
+  const [runs, setRuns] = useState<Run[]>([]);
   const [runId, setRunId] = useState('');
-  const [data, setData] = useState<unknown>(null);
-  const [status, setStatus] = useState<'idle' | 'loading' | 'success' | 'error'>('idle');
-  const [error, setError] = useState('');
-  const [menu, setMenu] = useState(false);
+  const [result, setResult] = useState<Result | null>(null);
+  const [state, setState] = useState<'loading' | 'ready' | 'error'>('loading');
+  const [message, setMessage] = useState('');
+  const [truncated, setTruncated] = useState(false);
+  const [selected, setSelected] = useState<'summary' | 'history' | 'verification'>('summary');
   const request = useRef(0);
-  const current = views.find(item => item.id === view)!;
-  const unavailable = additionalViews.find(item => item.id === view);
-  const apiBase = process.env.NEXT_PUBLIC_API_URL;
-  const select = (id: View) => { request.current++; setView(id); setData(null); setStatus('idle'); setError(''); setMenu(false); };
-  async function load() {
-    if (!apiBase) { setError('Set NEXT_PUBLIC_API_URL to your backend URL and restart the web app.'); setStatus('error'); return; }
-    if (!runId.trim()) { setError('Enter a run ID to continue.'); setStatus('error'); return; }
-    const suffix = endpointForView(view);
-    if (suffix === null) return;
-    const requestId = ++request.current;
-    setStatus('loading'); setError(''); setData(null);
+
+  const load = useCallback(async (id: string) => {
+    if (!api || !id) return;
+    const current = ++request.current;
+    setState('loading'); setResult(null); setMessage('');
     try {
-      const response = await fetch(`${apiBase.replace(/\/$/, '')}/runs/${encodeURIComponent(runId.trim())}${suffix}`, { headers: { Accept: 'application/json' } });
-      if (!response.ok) throw new Error(`Backend returned ${response.status} ${response.statusText}`);
-      const result: unknown = await response.json();
-      if (requestId === request.current) { setData(result); setStatus('success'); }
-    } catch (err) { if (requestId === request.current) { setError(view === 'formal' ? 'Unable to load the verification summary.' : err instanceof Error ? err.message : 'Unable to reach the backend.'); setStatus('error'); } }
-  }
-  const empty = data === null || (Array.isArray(data) && data.length === 0) || (typeof data === 'object' && data !== null && Object.keys(data).length === 0);
-  return <div className="app-shell">
-    <aside className={`sidebar ${menu ? 'open' : ''}`}>
-      <button className="brand" onClick={() => select('overview')} aria-label="EVOLVE home"><Mark/><span>EVOLVE<small>ENGINEERING INTELLIGENCE</small></span></button>
-      <div className="side-label">WORKSPACE <span>01</span></div>
-      <nav aria-label="Main navigation">{views.map(item => <button key={item.id} onClick={() => select(item.id)} className={`nav-item ${view === item.id ? 'active' : ''}`} aria-current={view === item.id ? 'page' : undefined}><span className="nav-icon">{item.icon}</span>{item.label}{view === item.id && <span className="active-dot"/>}</button>)}</nav>
-      <div className="sidebar-bottom"><div className="side-orb">✳</div><div><strong>Built for better code.</strong><p>Small changes. Lasting impact.</p></div></div>
-    </aside>
-    <main className="main">
-      <header className="topbar"><div className="top-left"><button className="menu-button" onClick={() => setMenu(!menu)} aria-label="Toggle navigation" aria-expanded={menu}>☰</button><span className="breadcrumb">WORKSPACE <b>/</b> <em>{current.label.toUpperCase()}</em></span></div><div className="top-right"><span className="status-pill"><i/> {apiBase ? 'API configured' : 'API not configured'}</span><span className="top-divider"/><span className="avatar">E</span></div></header>
-      {view === 'overview' ? <div className="content overview">
-        <div className="intro-line"><span><i/> THE EVOLUTION WORKSPACE</span><span className="intro-index">DESIGNED FOR CONTINUOUS IMPROVEMENT &nbsp; / &nbsp; 001</span></div>
-        <section className="hero"><div className="hero-copy"><div className="eyebrow"><span>✳</span> A NEW WAY TO BUILD</div><h1>Code is never<br/><span>finished.</span></h1><p>Meet your evolution workspace. Discover opportunities, explore changes, and let evidence guide better software.</p><div className="hero-actions"><button className="button primary" onClick={() => select('configure')}>Start an evolution <span>↗</span></button><button className="button secondary" onClick={() => document.getElementById('how-it-works')?.scrollIntoView({ behavior: 'smooth' })}>See how it works <span>↓</span></button></div><div className="hero-foot"><span className="tiny-mark">✳</span> BUILT FOR THE LONG GAME <span className="line"/> ONE ITERATION AT A TIME</div></div><div className="hero-art"><div className="art-label top">SYSTEM / EVOLUTION <span>✳</span></div><Helix/><div className="art-tag"><span className="tag-icon">⌁</span><div><strong>Always evolving</strong><small>Progress, by design.</small></div><span className="tag-arrow">↗</span></div><div className="art-label bottom">FIG. 01 <span>THE EVOLUTION LOOP</span></div></div></section>
-        <div className="section-heading" id="how-it-works"><div><div className="section-kicker">THE PROCESS <span> / 01</span></div><h2>Better software is a cycle<span>.</span></h2><p>From the first discovery to the next breakthrough.</p></div><span className="heading-note">A CONTINUOUS LOOP &nbsp; ↗</span></div>
-        <section className="steps" aria-label="Evolution process">{steps.map(([number, title, subtitle, description], index) => <article className="step" key={number}><div className="step-top"><span>{number} /</span><span className="step-symbol">{['⌕','✳','◇','↗'][index]}</span></div><h3>{title}<span>.</span></h3><strong>{subtitle}</strong><p>{description}</p><span className="step-arrow">↗</span></article>)}</section>
-        <section className="bottom-banner"><div className="banner-icon">✳</div><div><span>READY WHEN YOU ARE</span><h3>Give your code room to evolve.</h3><p>Start by preparing your workspace for an evolution run.</p></div><button className="button banner-button" onClick={() => select('configure')}>Get started <span>↗</span></button></section>
-        <footer><span><Mark/> EVOLVE <b> / </b> SOFTWARE, IN MOTION.</span><span>BUILT FOR WHAT'S NEXT &nbsp; ✳</span></footer>
-      </div> : <div className="content workspace"><div className="intro-line"><span><i/> EVOLUTION WORKSPACE</span><span className="intro-index">{String(views.findIndex(v => v.id === view)).padStart(2, '0')} / {current.label.toUpperCase()}</span></div><div className="workspace-heading"><div className="section-kicker">WORKSPACE <span> / {current.label.toUpperCase()}</span></div><h1>{current.label}<span>.</span></h1><p>{current.description}.</p></div>
-        {unavailable ? <section className="panel"><div className="panel-icon">{unavailable.icon}</div><h2>{unavailable.title}</h2><p>{unavailable.message}</p>{view === 'history' && <button className="button secondary" onClick={() => select('time-machine')}>Open time machine <span>↗</span></button>}{view === 'workloads' && <button className="button secondary" onClick={() => select('report')}>Open morning report <span>↗</span></button>}</section> : view === 'configure' ? <section className="panel"><div className="panel-icon">⊞</div><h2>Prepare your evolution</h2><p>A run needs a repository, a time budget, objectives, limits, and explicit authorization. Run creation is not available in this interface until the backend's configuration contract is connected.</p><button className="button primary" onClick={() => select('command')}>Open command center <span>↗</span></button></section> : <><section className="run-bar"><div><label htmlFor="run-id">RUN ID</label><p>Enter an existing run ID to inspect backend data.</p></div><div className="run-controls"><input id="run-id" value={runId} onChange={e => { request.current++; setRunId(e.target.value); setData(null); setStatus('idle'); setError(''); }} placeholder="Enter run ID"/><button className="button primary" disabled={status === 'loading'} onClick={load}>{status === 'loading' ? 'Loading…' : 'Load data'} <span>↗</span></button></div></section><section className="panel result" aria-live="polite">{status === 'error' ? <><div className="panel-icon error-icon">!</div><h2>Couldn't load data</h2><p>{error}</p><p className="hint">Check the API URL, backend availability, CORS settings, and run ID.</p></> : status === 'success' ? empty && view !== 'formal' ? <><div className="panel-icon">◇</div><h2>No data returned</h2><p>The backend returned an empty response for this run.</p></> : <><div className="result-header"><div><div className="section-kicker">BACKEND RESPONSE</div><h2>{view === 'strategy' ? 'Repository memory' : 'Run evidence'}</h2></div><span className="data-badge">LIVE RESPONSE</span></div>{(view === 'immune' || view === 'pareto') && <p>This is the raw variants response; specialized analysis is not available in this view yet.</p>}{view === 'command' ? <RunStatus data={data}/> : view === 'strategy' ? <StrategyMemory data={data}/> : view === 'knowledge' ? <KnowledgeMemory data={data}/> : view === 'formal' ? <VerificationSummary data={data}/> : view === 'report' ? <RunReport data={data}/> : view === 'time-machine' || view === 'laboratory' ? <Lineage data={data}/> : <pre>{JSON.stringify(data, null, 2)}</pre>}</> : <><div className="panel-icon">{current.icon}</div><h2>{status === 'loading' ? 'Loading run data…' : 'Nothing to show yet'}</h2><p>{status === 'loading' ? 'Requesting data from the backend.' : 'Connect to a backend and enter a run ID to view real evidence here.'}</p></>}</section></>}
-        <footer><span><Mark/> EVOLVE <b> / </b> SOFTWARE, IN MOTION.</span><span>BUILT FOR WHAT'S NEXT &nbsp; ✳</span></footer></div>}
-    </main>
-  </div>;
+      const base = `${api}/runs/${encodeURIComponent(id)}`;
+      const responses = await Promise.all(['', '/variants', '/report', '/verification-summary'].map(suffix => fetch(base + suffix, { headers: { Accept: 'application/json' } })));
+      if (responses.some(response => !response.ok)) throw new Error('The selected run could not be loaded.');
+      const [status, variants, report, verification] = await Promise.all(responses.map(response => response.json()));
+      if (current === request.current) { setResult({ status, variants, report, verification }); setState('ready'); }
+    } catch {
+      if (current === request.current) { setMessage('Could not load this run. Check that the local API is running and connected to its database.'); setState('error'); }
+    }
+  }, []);
+
+  const refresh = useCallback(async () => {
+    if (!api) { setMessage('The local API is not configured. Set NEXT_PUBLIC_API_URL and restart the web app.'); setState('error'); return; }
+    const current = ++request.current;
+    setState('loading'); setMessage('');
+    try {
+      const response = await fetch(`${api}/runs`, { headers: { Accept: 'application/json' } });
+      if (!response.ok) throw new Error();
+      const data: unknown = await response.json();
+      if (!data || typeof data !== 'object' || !('runs' in data) || !Array.isArray(data.runs) || !('truncated' in data) || typeof data.truncated !== 'boolean') throw new Error();
+      const available: Run[] = data.runs.filter((r: unknown): r is Run => !!r && typeof r === 'object' && 'id' in r && typeof r.id === 'string' && uuid.test(r.id) && 'status' in r && (r.status === null || r.status === 'created'));
+      if (current !== request.current) return;
+      setRuns(available); setTruncated(data.truncated);
+      const next = available.find(run => run.id === runId)?.id ?? available[0]?.id;
+      if (next) { setRunId(next); void load(next); }
+      else { setRunId(''); setResult(null); setState('ready'); }
+    } catch {
+      if (current === request.current) { setResult(null); setRuns([]); setTruncated(false); setMessage('Could not connect to the local API. Start it with a run database and try again.'); setState('error'); }
+    }
+  }, [load, runId]);
+
+  useEffect(() => { void refresh(); return () => { request.current++; }; }, []); // Initial discovery only.
+  const lineage = result ? parseLineage(result.variants) : null;
+  const variants = lineage?.variants ?? [];
+  const candidateCount = variants.filter((item: { generation: number }) => item.generation > 0).length;
+
+  return <main className="shell">
+    <header className="header"><a className="brand" href="/" aria-label="EVOLVE home"><Mark/><span>EVOLVE<small>SOFTWARE EVOLUTION LAB</small></span></a><span className="local-badge"><i/> LOCAL WORKSPACE</span></header>
+    <div className="content">
+      <div className="heading"><div><div className="eyebrow"><span>✳</span> AUTONOMOUS SOFTWARE EVOLUTION ENGINE</div><h1>Command <em>center.</em></h1><p>Review your run, explore proposed changes, and see the evidence in one place.</p></div><div className="heading-mark" aria-hidden="true"><Mark/></div></div>
+      <section className="run-picker" aria-label="Select a run"><div><span className="overline">YOUR RUN</span><h2>{runs.length ? 'Select a run' : 'Connect a run'}</h2><p>{runs.length ? 'Choose a run from the connected local database.' : 'Prepare a repository run to see its results here.'}</p></div><div className="picker-actions">{runs.length > 0 && <label className="sr-only" htmlFor="run">Select run</label>}{runs.length > 0 && <select id="run" value={runId} onChange={event => { setRunId(event.target.value); void load(event.target.value); }}>{runs.map(run => <option key={run.id} value={run.id}>{run.id}</option>)}</select>}<button className="button secondary" onClick={() => void refresh()} disabled={state === 'loading'}>{state === 'loading' ? 'Loading…' : 'Refresh'} <span>↻</span></button></div></section>
+      {truncated && <p className="list-note">Only a limited number of recent runs are shown.</p>}
+      {state === 'error' && <div className="notice error" role="alert"><strong>Connection unavailable</strong><p>{message}</p><button onClick={() => void refresh()}>Try again</button></div>}
+      {state === 'ready' && !result && <section className="empty"><div className="empty-icon">⌁</div><h2>No runs yet</h2><p>Use the repository preparation command to create a run, then connect its database to the local API and refresh this page.</p><details><summary>How to prepare a run</summary><p>From the EVOLVE folder, use the Git-backed preparation command described in <code>apps/orchestrator/README.md</code>. Start the API with the database path printed by the command.</p></details></section>}
+      {result && <>
+        <div className="section-title"><div><span className="overline">RUN OVERVIEW</span><h2>Your current run<span>.</span></h2></div><span className="live-label"><i/> STORED DATA</span></div>
+        <div className="metrics"><article><span>RUN STATUS</span><strong>Recorded</strong><p>Run metadata is available</p></article><article><span>PROPOSED VARIANTS</span><strong>{lineage ? candidateCount : '—'}</strong><p>Not yet verified</p></article><article><span>VERIFICATION</span><strong>Review</strong><p>See recorded checks below</p></article><article><span>IMPROVEMENTS</span><strong>—</strong><p>No verified result available</p></article></div>
+        <div className="notice"><span className="notice-icon">i</span><div><strong>Preparation results</strong><p>These records do not confirm an optimization or an active autonomous run. Creating and running a full evolution from the interface is not available yet.</p></div></div>
+        <section className="details-panel"><div className="panel-heading"><div><span className="overline">EXPLORE YOUR RUN</span><h2>Run details<span>.</span></h2><p>Everything available for this run, in one place.</p></div></div><nav className="tabs" aria-label="Run details"><button className={selected === 'summary' ? 'active' : ''} onClick={() => setSelected('summary')} aria-current={selected === 'summary' ? 'page' : undefined}>Summary</button><button className={selected === 'history' ? 'active' : ''} onClick={() => setSelected('history')} aria-current={selected === 'history' ? 'page' : undefined}>Evolution history</button><button className={selected === 'verification' ? 'active' : ''} onClick={() => setSelected('verification')} aria-current={selected === 'verification' ? 'page' : undefined}>Verification</button></nav><div className="details-content">{selected === 'summary' ? <><h3>Run status</h3><RunStatus data={result.status}/><details><summary>View full activity report</summary><RunReport data={result.report}/></details></> : selected === 'history' ? <><h3>Evolution history</h3><Lineage data={result.variants}/></> : <><h3>Verification</h3><VerificationSummary data={result.verification}/></>}</div></section>
+      </>}
+      <footer><span><Mark/> EVOLVE</span><span>YOUR LOCAL SOFTWARE EVOLUTION LAB</span></footer>
+    </div>
+  </main>;
 }

@@ -132,6 +132,20 @@ def read_memory_summary(database: Path, run_id: str) -> dict | None:
 PUBLIC_VARIANT_ID = re.compile(r"[0-9a-f]{8}-[0-9a-f]{4}-[45][0-9a-f]{3}-[89ab][0-9a-f]{3}-[0-9a-f]{12}")
 
 
+def list_runs(database: Path) -> dict:
+    """Expose only canonical UUID IDs, scanning at most 1001 recent rows."""
+    uri = database.resolve().as_uri() + "?mode=ro"
+    with closing(sqlite3.connect(uri, uri=True, timeout=2)) as connection:
+        connection.execute("PRAGMA query_only = ON")
+        rows = connection.execute(
+            "SELECT id, status FROM runs ORDER BY rowid DESC LIMIT 1001"
+        ).fetchall()
+    runs = [{"id": run_id, "status": status if status in PUBLIC_STATUSES else None}
+            for run_id, status in rows[:1000]
+            if isinstance(run_id, str) and PUBLIC_VARIANT_ID.fullmatch(run_id)]
+    return {"runs": runs[:100], "truncated": len(rows) > 1000 or len(runs) > 100}
+
+
 def read_variants(database: Path, run_id: str) -> dict | None:
     uri = database.resolve().as_uri() + "?mode=ro"
     with closing(sqlite3.connect(uri, uri=True, timeout=2)) as connection:
@@ -261,6 +275,12 @@ class Handler(BaseHTTPRequestHandler):
             self.respond(403, {"error": "Origin not allowed"})
             return
         parts = urlsplit(self.path)
+        if parts.path == "/runs" and not parts.query:
+            try:
+                self.respond(200, list_runs(self.server.database))
+            except (sqlite3.Error, OSError):
+                self.respond(503, {"error": "Persisted state unavailable"})
+            return
         segments = parts.path.split("/")
         if (parts.query or len(segments) not in (3, 4) or segments[0:2] != ["", "runs"]
                 or not segments[2] or (len(segments) == 4 and segments[3] not in ("variants", "report", "strategy-memory", "memory-summary", "verification-summary"))):

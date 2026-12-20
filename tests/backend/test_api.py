@@ -56,6 +56,19 @@ class ApiTests(unittest.TestCase):
         self.assertNotIn(b"secret", raw)
         self.assertNotIn(b"run/one", raw)
 
+    def test_run_list_only_exposes_canonical_ids(self):
+        store = Store(self.path)
+        run_id = "360bd910-7d72-45c3-ac47-fd2f1abf418b"
+        store.create_run(run_id, "secret-repository", "secret-commit")
+        store.close()
+        status, _, raw = self.request("/runs", headers={"Origin": "http://localhost:3000"})
+        self.assertEqual(status, 200)
+        self.assertEqual(json.loads(raw), {"runs": [{"id": run_id, "status": "created"}], "truncated": False})
+        self.assertNotIn(b"secret", raw)
+        self.assertNotIn(b"run/one", raw)
+        self.assertEqual(self.request("/runs", headers={"Origin": "http://evil.test"})[0], 403)
+        self.assertEqual(self.request("/runs", "POST")[0], 405)
+
     def test_missing_and_unimplemented(self):
         self.assertEqual(self.request("/runs/missing")[0], 404)
         self.assertEqual(json.loads(self.request("/runs/run%2Fone/variants")[2]),
