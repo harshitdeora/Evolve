@@ -12,9 +12,24 @@ def utc_now() -> str:
     return datetime.now(timezone.utc).isoformat()
 
 
+def open_database(path: str | Path, *, timeout: int) -> sqlite3.Connection:
+    """Accept a filesystem path, never a caller-selected SQLite URI or VFS."""
+    name = str(path)
+    if name == ":memory:":
+        return sqlite3.connect(":memory:", timeout=timeout)
+    if not name or name.lower().startswith("file:") or "\x00" in name:
+        raise ValueError("Expected a database file path")
+    target = Path(name).resolve()
+    if target.drive.startswith("\\\\") or any(":" in part for part in target.parts[1:]):
+        raise ValueError("Expected a local database file")
+    if target.exists() and not target.is_file():
+        raise ValueError("Expected a regular database file")
+    return sqlite3.connect(target, timeout=timeout, uri=False)
+
+
 class Store:
     def __init__(self, path: str | Path):
-        self.connection = sqlite3.connect(str(path), timeout=30)
+        self.connection = open_database(path, timeout=30)
         self.connection.execute("PRAGMA foreign_keys = ON")
         self.connection.execute("PRAGMA journal_mode = WAL")
         self._migrate()

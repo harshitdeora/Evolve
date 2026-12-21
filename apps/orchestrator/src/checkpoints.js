@@ -17,7 +17,7 @@ export class CheckpointStore {
 
   create(runId, input) {
     const json = JSON.stringify(input);
-    if (json === undefined) throw new Error('Input must be JSON serializable');
+    if (typeof json !== 'string') throw new Error('Input must be JSON serializable');
     this.db.prepare('INSERT INTO evolve_runs (id, input) VALUES (?, ?)').run(runId, json);
   }
 

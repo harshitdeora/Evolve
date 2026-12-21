@@ -64,7 +64,7 @@ class DockerRunner:
     """
 
     def __init__(self, image: str, function: str, timeout: float = 10.0, *,
-                 docker_host: str | None = None, docker_executable: str | None = None):
+                 docker_host: str | None = None, docker_executable: str | None = None, cpu=1, ram=256):
         if not isinstance(image, str) or not _IMAGE.fullmatch(image):
             raise ValueError("image must be a digest-pinned image reference")
         if not isinstance(function, str) or not _FUNCTION.fullmatch(function):
@@ -80,6 +80,10 @@ class DockerRunner:
                                               or not PurePath(docker_executable).is_absolute()):
             raise ValueError("Docker executable must be an absolute host path")
         self.image, self.function, self.timeout, self.docker_host = image, function, timeout, docker_host
+        if type(cpu) not in (float, int) or cpu not in (0.5, 1) or type(ram) is not int or ram not in (128, 256):
+            raise ValueError('Unsupported sandbox limits')
+        self.cpu = float(cpu)
+        self.ram = ram
         self.docker_executable = docker_executable
 
     def _command(self, name: str) -> list[str]:
@@ -88,8 +92,8 @@ class DockerRunner:
             "--pull=never", "--network=none", "--read-only", "--user=65534:65534",
             "--log-driver=none",
             "--cap-drop=ALL", "--security-opt=no-new-privileges",
-            "--pids-limit=64", "--memory=256m", "--memory-swap=256m",
-            "--cpus=1", "--ulimit", "nofile=64:64", "--ulimit", "core=0:0",
+            "--pids-limit=64", f"--memory={self.ram}m", f"--memory-swap={self.ram}m",
+            f"--cpus={self.cpu:g}", "--ulimit", "nofile=64:64", "--ulimit", "core=0:0",
             "--tmpfs", "/tmp:rw,noexec,nosuid,nodev,size=16m",
             "--workdir=/tmp", "--entrypoint=python3", self.image,
             "-I", "-B", "-c", _HARNESS,

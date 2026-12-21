@@ -7,6 +7,16 @@ from database.store import Store
 
 
 class StoreTests(unittest.TestCase):
+    def test_database_path_is_literal(self):
+        for path in ("file:test?mode=memory", "FILE::memory:", "", ".", "bad\0db"):
+            with self.assertRaises(ValueError):
+                Store(path)
+        with tempfile.TemporaryDirectory() as directory:
+            path = Path(directory) / "test #1 %23.db"
+            Store(path).close()
+            self.assertTrue(path.is_file())
+        Store(":memory:").close()
+
     def test_checkpoint_survives_restart_and_duplicate_completion(self):
         with tempfile.TemporaryDirectory() as directory:
             path = Path(directory) / "state.db"

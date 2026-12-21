@@ -47,7 +47,7 @@ jobs:
           coverage xml
       - name: SonarQube Cloud
         if: github.event_name != 'pull_request' || github.event.pull_request.head.repo.fork == false
-        uses: SonarSource/sonarqube-scan-action@v7
+        uses: SonarSource/sonarqube-scan-action@c7ee0f9df90b7aa20e8dcf9695dcfe2e7da5b4f2 # v7.2.1
         env:
           SONAR_TOKEN: ${{ secrets.SONAR_TOKEN }}
   node-checks:
@@ -62,11 +62,11 @@ jobs:
       - name: Install and test Omega adapter
         working-directory: apps/orchestrator
         run: |
-          npm ci
+          npm ci --ignore-scripts
           npm test
       - name: Install, test and build frontend
         working-directory: apps/web
         run: |
-          npm ci
+          npm ci --ignore-scripts
           node --test lineage.test.mjs views.test.mjs verification-summary.test.mjs run-report.test.mjs run-status.test.mjs report-integration.test.mjs
           npm run build

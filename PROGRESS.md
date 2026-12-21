@@ -1,5 +1,13 @@
 # Progress
 
+## Multi-repository website runs (2026-12-21)
+
+- Added commit-pinned Git tree access with GitHub API fallback, inventory, bounded Python ranking and discovery, integer reductions, JS/TS/JSX/TSX/JSON compaction and byte-verified gzip. The single-page UI controls resource limits, parallel parents, repeat rounds, memory, equivalence checks, comparisons, reports and downloads. See README for the supported contracts.
+- Browser runs covered the Evolve catalog, sindresorhus/slugify and vitejs/vite. The catalog run on e0e33df selected the dictionary strategy after 67 cases per passing candidate. Median time on 6,144 entries fell from 340,095 to 240 microseconds while peak allocation rose from 26,032 to 221,408 bytes. An order-changing variant was rejected. The repeated-total run produced no winner.
+- The JavaScript timed run saved four rounds. Downloaded patches applied against the corresponding snapshots. Vite App.tsx on 52ae00d49 shrank from 3,646 to 3,315 bytes. A separate gzip download round-tripped to the pinned Git blob. These checks do not measure JS runtime speed.
+- All 23 Python test directories passed with optional skips. Targeted tests for missing final newlines also passed. The live restart test killed a separate worker mid-run and preserved completed baseline evidence. Orchestrator 22/22, frontend 16/16, production build passed. The Omega SDK can replay unfinished probes.
+- Hardened database path handling and pinned the scanner action. The pre-push Sonar branch gate was ERROR. No passing gate, six-hour soak, private repository test, live model test, exhaustive UI coverage, arbitrary project execution or universal optimization is claimed. No deployment or PR.
+
 ## Website execution and recovery (2026-12-20)
 
 The local website now connects to GitHub, reads a commit-pinned file, runs an Omega tool workflow with Docker, persists results and offers a local patch and JSON report. Main-only development, no GitHub writes from the website and no PR per user request. The read-only preparation API and disabled generic sample bridge remain separate. Earlier status entries below are historical.

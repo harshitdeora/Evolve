@@ -2,7 +2,6 @@
 import hashlib
 import json
 import pathlib
-import sqlite3
 import sys
 
 sys.path.insert(0, str(pathlib.Path(__file__).resolve().parents[3]))
@@ -45,7 +44,7 @@ def main():
             raise ValueError('invalid source')
     if type(i['cases']) is not list or not 1 <= len(i['cases']) <= 20 or any(type(c) is not dict or set(c) != {'id', 'input', 'expected', 'evidence'} for c in i['cases']):
         raise ValueError('invalid references')
-    from database.store import Store
+    from database.store import Store, open_database
     from pipeline import run_batch
     from pipeline.experiment import _reference_cases
     from sandbox import DockerRunner
@@ -61,7 +60,7 @@ def main():
     # Commit the write-ahead fence before opening the pipeline or invoking Docker.
     # An incomplete entry is permanent: neither a second process nor a restart may
     # infer that the daemon did not execute a container.
-    journal = sqlite3.connect(request['journal'], timeout=10)
+    journal = open_database(request['journal'], timeout=10)
     try:
         journal.execute('PRAGMA synchronous=FULL')
         journal.execute('CREATE TABLE IF NOT EXISTS sampled_batch_journal (run_id TEXT PRIMARY KEY, identity TEXT NOT NULL, result TEXT)')

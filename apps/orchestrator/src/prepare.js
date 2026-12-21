@@ -9,7 +9,7 @@ const plain = (v) => v !== null && typeof v === 'object' && !Array.isArray(v) &&
 const id = (v) => typeof v === 'string' && /^[A-Za-z0-9_-]{1,64}$/.test(v);
 
 export function validatePreparation(input) {
-  if (!plain(input) || !['baselineCommit,repository,sources', 'baselineCommit,inputDomain,repository,sources'].includes(Object.keys(input).sort().join(',')) ||
+  if (!plain(input) || !['baselineCommit,repository,sources', 'baselineCommit,inputDomain,repository,sources'].includes(Object.keys(input).sort((a, b) => a.localeCompare(b, 'en')).join(',')) ||
       ('inputDomain' in input && input.inputDomain !== 'json') ||
       ![input.repository, input.baselineCommit].every(v => typeof v === 'string' && v.trim() && v.length <= 256) || !plain(input.sources)) throw new Error('Invalid preparation input');
   const entries = Object.entries(input.sources);
@@ -45,7 +45,7 @@ function invokeBridge(python, database, request) {
         const result = JSON.parse(output);
         const evolution = request.mode === 'static-evolution-preparation';
         const keys = evolution ? 'attempts,baselines,candidates,children,mode,snapshotHash' : 'baselines,candidates,snapshotHash';
-        if (!plain(result) || Object.keys(result).sort().join(',') !== keys ||
+        if (!plain(result) || Object.keys(result).sort((a, b) => a.localeCompare(b, 'en')).join(',') !== keys ||
             !Number.isInteger(result.baselines) || result.baselines < 0 || result.baselines > 5 ||
             !Number.isInteger(result.candidates) || result.candidates < 0 || result.candidates > 20 ||
             typeof result.snapshotHash !== 'string' || !/^[0-9a-f]{64}$/.test(result.snapshotHash) ||

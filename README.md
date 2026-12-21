@@ -13,9 +13,10 @@ The event [rules](https://www.wemakedevs.org/hackathons/nightshift/rules) requir
 
 ## Local website
 
-Use Node.js 22.18 or later, Python 3.10 or later, and a local Docker daemon running Linux containers. The following PowerShell commands install the dependencies and the pinned image once from the repository root.
+Use Git, Node.js 22.18 or later, Python 3.10 or later, and a local Docker daemon running Linux containers. The following PowerShell commands install the dependencies and the pinned image once from the repository root.
 
 ```powershell
+python -m pip install -r verification/requirements.txt
 npm.cmd --prefix apps/web ci
 npm.cmd --prefix apps/orchestrator ci
 docker pull python@sha256:5b5fe805d367f8f5a359ded6ab2652b7f9a206453ee6ee789c0045ba6ec15016
@@ -30,15 +31,24 @@ python scripts/start_local.py
 Open [the command center](http://127.0.0.1:3000) using this exact origin. The Omega service listens on loopback port 8011. The archived preparation API uses port 8000. Keep the terminal open and use Ctrl+C to stop. This is a single-user local workspace. Do not expose the ports or share the plaintext snapshots in `runs/`.
 
 1. Paste a GitHub repository URL and choose **Connect GitHub**. Public repositories need no authentication. For a private repository or higher API limits, set `EVOLVE_REPO` to the exact `owner/repository` and supply `GITHUB_TOKEN` via the launcher environment before startup. Restrict the token to read-only Contents and Metadata for that repository. The service only sends it to the GitHub API for that exact repository. Never paste a token into the URL.
-2. For a reproducible first run, use `https://github.com/harshitdeora/Evolve`, branch `main`, file `demo-repositories/catalog/catalog.py`. Choose **Inspect function**. EVOLVE checks the Git blob and pins the commit. The picker supports the first 100 branches and complete trees up to 10,000 entries, bounded API responses and regular ASCII Python files up to 100 KB with simple paths and a final newline.
-3. Choose latency or peak Python allocation, one generation or two with crossover, and a sample count. Click **Start evolution**. One shift runs at a time. Pause and stop take effect between stages. **Run saved snapshot again** reuses the saved file. Reconnect to fetch newer commits.
-4. Inspect **Results**, **Lineage** and **Activity**. The checkpoint slider reconstructs the graph from recorded stages. Export the JSON report and, when there is a winner, download the patch. Check the diff against the pinned revision and run your own tests. The website never modifies GitHub or opens a PR.
+2. Select a branch and search its paths. Public access uses a shallow Git tree without checking out repository code. If Git is unavailable the worker tries the GitHub API. Private access uses the API, with up to 100 branch names plus the selected branch. Truncated trees, oversized responses, LFS payloads behind pointers, submodules, symlinks and empty repositories are outside the supported workflow. Every inspected file is checked against the pinned Git blob.
+3. For a first run use `https://github.com/harshitdeora/Evolve`, branch `main`, file `demo-repositories/catalog/catalog.py`. Choose **Inspect file**. For another project, review **Repository analysis** and choose **Rank Python functions** for static ranking across up to 16 files. **Find Python targets** tries up to 10 files. A high static score does not establish a runtime bottleneck.
+4. Set the objective, sample count, generations, worker limits and duration. Click **Start evolution**. Two workers can evaluate the parent variants concurrently. Timed shifts repeat the pinned workload, save reports per round and may finish the final round after the deadline. Keep the computer awake. Pause and stop take effect between stages. **Run saved snapshot again** reuses the file. Reconnect for a new revision.
+5. Review **Results**, **Lineage**, **Activity** and the verification evidence. Download reports, review diffs and apply any proposed patch in a clean checkout of the pinned revision with `git apply --check path/to/file.patch`, then `git apply path/to/file.patch`. Run your own project tests before accepting edits. EVOLVE never pushes to GitHub or opens a PR.
 
 ### What the evidence covers
 
-The worker recognizes a single undecorated, unannotated Python function like `ordered_unique` in the catalog. Its contract is first occurrences in order on lists of ordinary JSON values with finite numbers and standard builtins. The worker parses the module as data and rebuilds the function from approved templates. It checks the proposed file AST, runs only those templates under restricted Docker and compares results and input state with an independent host reference on 66 cases plus replayed counterexamples. Arbitrary repository code, imports and project tests are excluded. The generic Docker runner cannot authenticate arbitrary candidate output or timings.
+| Target | Input | Evidence |
+| --- | --- | --- |
+| Python | Simple paths, ASCII source up to 100 KB ending in a newline. Recognized loops for ordered JSON deduplication, integer sums and repeated sums with ordinary builtins. | Restricted Docker runs of reconstructed templates. An independent reference checks results and input state for 66 cases plus replayed failures. |
+| JS, TS, JSX, TSX and JSON | Simple paths and UTF-8 up to 100 KB | Source compaction preserves the TypeScript parser tree, token text and significant gaps. Review source-sensitive behavior such as stack locations or function stringification. Timings measure gzip encoding. |
+| Lossless gzip | Regular files up to 500 KB in any language, including binary files | Independent decompression and exact byte comparison. A winning download is a compressed artifact. |
 
-Each passing template is timed on repeated integer lists of 256, 2,048 and 6,144 entries. The report includes individual timings, medians, median absolute deviations and a separate peak allocation reading per size. The Pareto front uses both metrics at the largest size. A winner must improve the selected objective by over 5% at every size. Latency reductions also have to exceed three times the sum of both median absolute deviations. Review trade-offs and measurement noise. These are workload-specific samples, without formal proof, repository-wide validation or a SonarQube gate.
+The lab does not install or run arbitrary project dependencies, builds or test suites. Repositories may have no supported code transformation or measured winner. The generic Docker runner alone cannot authenticate arbitrary candidate output or timings. Protect the local SQLite files, which contain source snapshots and results.
+
+The Pareto calculation considers peak allocation and elapsed time, plus relevant file sizes. Speed and allocation winners must improve by over 5% at all three measured sizes. Latency gains must also exceed three times the sum of median absolute deviations. Size objectives use the full file. Forecasts are withheld above 25% holdout error. **Reuse memory** reorders parent strategies using previous wins for that blob and objective and replays observed failures. Inspect trade-offs before choosing a result.
+
+The Z3 tool checks integer expressions within the displayed bounds. It cannot prove an entire application equivalent. For optional repeated-sum proposals, set `EVOLVE_LOCAL_MODEL` to an installed Ollama model and start Ollama on loopback port 11434. Only a fixed arithmetic prompt is sent. Unsupported or unverified answers fall back to a built-in variant. For branch quality checks, set `SONAR_PROJECT_KEY` alongside `EVOLVE_REPO` and optionally `SONAR_TOKEN`. The Evolve repository has a built-in public project key. The branch result is separate from candidate verification and may reflect an earlier commit.
 
 ### Recovery
 

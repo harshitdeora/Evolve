@@ -22,12 +22,12 @@ function jsonValue(v, depth = 0) {
 }
 
 export function validateSampleBatch(input) {
-  if (!plain(input) || Object.keys(input).sort().join(',') !== 'baselineCommit,cases,function,maxCandidates,repository,sources') throw new Error('Invalid sampled batch input');
+  if (!plain(input) || Object.keys(input).sort((a, b) => a.localeCompare(b, 'en')).join(',') !== 'baselineCommit,cases,function,maxCandidates,repository,sources') throw new Error('Invalid sampled batch input');
   validatePreparation({ repository: input.repository, baselineCommit: input.baselineCommit, sources: input.sources });
   if (Object.keys(input.sources).length !== 1 || !/^[A-Za-z_][A-Za-z0-9_]*$/.test(input.function) || typeof input.function !== 'string' || input.function.length > 128 || !Number.isInteger(input.maxCandidates) || input.maxCandidates < 1 || input.maxCandidates > 4 || !Array.isArray(input.cases) || input.cases.length < 1 || input.cases.length > 20) throw new Error('Invalid sampled batch input');
   const ids = new Set();
   for (const c of input.cases) {
-    if (!plain(c) || Object.keys(c).sort().join(',') !== 'evidence,expected,id,input' || !text(c.id) || !text(c.evidence) || ids.has(c.id) || !jsonValue(c.input) || !jsonValue(c.expected)) throw new Error('Invalid references');
+    if (!plain(c) || Object.keys(c).sort((a, b) => a.localeCompare(b, 'en')).join(',') !== 'evidence,expected,id,input' || !text(c.id) || !text(c.evidence) || ids.has(c.id) || !jsonValue(c.input) || !jsonValue(c.expected)) throw new Error('Invalid references');
     ids.add(c.id);
   }
   if (Buffer.byteLength(JSON.stringify(input), 'utf8') > 200000) throw new Error('Sampled batch input exceeds limit');
@@ -49,7 +49,7 @@ function invokeBridge(options, runId, input) {
       if (code !== 0) return fail();
       try {
         const r = JSON.parse(output);
-        if (!plain(r) || Object.keys(r).sort().join(',') !== 'candidates,eligible,sampled,statuses,trusted,verified' || !Number.isInteger(r.candidates) || r.candidates < 0 || r.candidates > 4 || !Array.isArray(r.statuses) || r.statuses.length !== r.candidates || !r.statuses.every(s => ['sampled_match', 'candidate_mismatch', 'baseline_mismatch'].includes(s)) || r.sampled !== (r.candidates > 0) || r.trusted !== false || r.verified !== false || r.eligible !== false) throw new Error();
+        if (!plain(r) || Object.keys(r).sort((a, b) => a.localeCompare(b, 'en')).join(',') !== 'candidates,eligible,sampled,statuses,trusted,verified' || !Number.isInteger(r.candidates) || r.candidates < 0 || r.candidates > 4 || !Array.isArray(r.statuses) || r.statuses.length !== r.candidates || !r.statuses.every(s => ['sampled_match', 'candidate_mismatch', 'baseline_mismatch'].includes(s)) || r.sampled !== (r.candidates > 0) || r.trusted !== false || r.verified !== false || r.eligible !== false) throw new Error();
         resolve(r);
       } catch { fail(); }
     });
