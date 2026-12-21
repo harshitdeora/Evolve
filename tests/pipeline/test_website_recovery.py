@@ -72,6 +72,8 @@ class WebsiteRecovery(unittest.TestCase):
         self.launch()
         self.assertEqual(self.api('start', **opts), job)
         after = self.until(job, lambda r: r['status'] == 'finished')
+        self.assertEqual(before['snapshotSha256'], after['snapshotSha256'])
+        self.assertRegex(after['snapshotSha256'], r'^[a-f0-9]{64}$')
         self.assertEqual(before['rows'][0], after['rows'][0])
         self.assertEqual(len(after['rows']), 5)
         self.assertIn('failure', after['rows'][3])

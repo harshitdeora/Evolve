@@ -1,3 +1,4 @@
+import { executable } from './executable.js';
 import { execFile } from 'node:child_process';
 import { promisify } from 'node:util';
 import { mkdtemp, rm } from 'node:fs/promises';
@@ -13,7 +14,7 @@ export async function publicTree(repo, requested) {
   const git = async (...args) =>
     (
       await promisify(execFile)(
-        'git',
+        executable('git'),
         [
           '-c',
           'credential.helper=',

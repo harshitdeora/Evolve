@@ -1,4 +1,5 @@
 // Prepare a committed Python file as inert data using the Omega workflow.
+import { executable } from './executable.js';
 import { execFileSync } from 'node:child_process';
 import { randomUUID } from 'node:crypto';
 import { mkdirSync } from 'node:fs';
@@ -25,7 +26,7 @@ export function readSnapshot(repository, path) {
   const env = { PATH: process.env.PATH, GIT_CONFIG_NOSYSTEM: '1',
     GIT_CONFIG_GLOBAL: '/dev/null', GIT_NO_REPLACE_OBJECTS: '1', GIT_TERMINAL_PROMPT: '0' };
   if (process.env.SystemRoot) env.SystemRoot = process.env.SystemRoot;
-  const git = args => execFileSync('git', ['--literal-pathspecs', '-c', 'core.fsmonitor=false', '-C', repository, ...args],
+  const git = args => execFileSync(executable('git'), ['--literal-pathspecs', '-c', 'core.fsmonitor=false', '-C', repository, ...args],
     { env, timeout: 15000, maxBuffer: 100001, windowsHide: true, stdio: ['ignore', 'pipe', 'ignore'] });
   const commit = git(['rev-parse', '--verify', 'HEAD^{commit}']).toString('ascii').trim();
   if (!/^(?:[0-9a-f]{40}|[0-9a-f]{64})$/.test(commit)) throw new Error('Invalid Git commit');

@@ -1,5 +1,5 @@
 // Run the checked-in fixture through the existing, non-executing Omega workflow.
-import { execFileSync } from 'node:child_process';
+import { executable } from './executable.js';
 import { createHash, randomUUID } from 'node:crypto';
 import { mkdirSync, readFileSync } from 'node:fs';
 import { join } from 'node:path';
@@ -10,8 +10,7 @@ import { createEvolutionPreparationOrchestrator } from './prepare.js';
 
 const root = fileURLToPath(new URL('../../../', import.meta.url));
 const source = readFileSync(join(root, 'demo-repositories/catalog/static_example.py'), 'utf8');
-const python = execFileSync('python', ['-c', 'import sys; print(sys.executable)'],
-  { encoding: 'utf8', timeout: 10000, windowsHide: true }).trim();
+const python = executable('python');
 const runId = randomUUID();
 const directory = join(root, 'runs', `demo-${runId}`);
 mkdirSync(directory, { recursive: false });

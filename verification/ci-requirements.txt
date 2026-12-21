@@ -1,0 +1,3 @@
+# CPython 3.12 on the ubuntu-latest x86_64 runner
+coverage==7.10.7 --hash=sha256:314f2c326ded3f4b09be11bc282eb2fc861184bc95748ae67b360ac962770be7
+z3-solver==4.15.3.0 --hash=sha256:a9afd9ceb290482097474d43f08415bcc1874f433189d1449f6c1508e9c68384

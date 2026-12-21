@@ -2,7 +2,8 @@ import { compact, compactNames } from './compact.js';
 import { publicTree, publicBlob } from './public-tree.js';
 import { createServer } from 'node:http';
 import { execFile } from 'node:child_process';
-import { randomUUID, createHash } from 'node:crypto';
+import { hashBlob } from 'isomorphic-git';
+import { randomInt, randomUUID, createHash } from 'node:crypto';
 import { CheckpointStore } from './checkpoints.js';
 import { createOrchestrator, loadOmega } from './index.js';
 import { setTimeout as delay } from 'node:timers/promises';
@@ -206,14 +207,14 @@ async function scan(input) {
   const inspect = async (file) => {
     const bytes = await readBlob(snap.info, file);
     check(
-      bytes.length <= 500000 &&
-        createHash('sha1')
-          .update('blob ' + bytes.length + '\0')
-          .update(bytes)
-          .digest('hex') === file.sha,
+      bytes.length <= 500000 && (await hashBlob({ object: bytes })).oid === file.sha,
       'File exceeds 500 KB or Git blob mismatch.',
     );
-    const base = { path: file.path, blob: file.sha };
+    const base = {
+      path: file.path,
+      blob: file.sha,
+      snapshotSha256: createHash('sha256').update(bytes).digest('hex'),
+    };
     if (input.kind === 'compact' && !automatic) {
       const source = new TextDecoder('utf-8', { fatal: true, ignoreBOM: true }).decode(bytes);
       const edits = compact(source, file.path);
@@ -267,13 +268,7 @@ async function scan(input) {
       await Promise.allSettled(
         selected.slice(i, i + 4).map(async (file) => {
           const bytes = await readBlob(snap.info, file);
-          if (
-            bytes.length <= 200000 &&
-            createHash('sha1')
-              .update('blob ' + bytes.length + '\0')
-              .update(bytes)
-              .digest('hex') === file.sha
-          )
+          if (bytes.length <= 200000 && (await hashBlob({ object: bytes })).oid === file.sha)
             sources[file.path] = new TextDecoder('utf-8', { fatal: true }).decode(bytes);
         }),
       );
@@ -384,7 +379,7 @@ async function continueShift(r) {
     );
   }
   for (const key of ['winner', 'front', 'islands', 'forecasts', 'next', 'sonar', 'buffered']) delete r[key];
-  r.seed = Math.floor(Math.random() * 2147483647);
+  r.seed = randomInt(2147483647);
   r.rows = [];
   r.done = 0;
   event(r, 'Round ' + (r.cycles + 1) + ' started with a new workload seed');
@@ -399,10 +394,8 @@ async function execute(r) {
   const final = stages.push('Select Pareto frontier') - 1;
   const snapshot = Buffer.from(r.source, r.kind === 'asset' ? 'base64' : 'utf8');
   if (
-    createHash('sha1')
-      .update('blob ' + snapshot.length + '\0')
-      .update(snapshot)
-      .digest('hex') !== r.blob
+    (r.snapshotSha256 && createHash('sha256').update(snapshot).digest('hex') !== r.snapshotSha256) ||
+    (await hashBlob({ object: snapshot })).oid !== r.blob
   ) {
     r.status = 'failed';
     r.end = Date.now();
@@ -594,7 +587,7 @@ function start(input) {
     ram: input.ram ?? 256,
     repeated: snap.target.repeated,
     useModel: !!(snap.target.repeated && input.useModel && process.env.EVOLVE_LOCAL_MODEL),
-    seed: Math.floor(Math.random() * 2147483647),
+    seed: randomInt(2147483647),
     objective: input.objective,
     samples: input.samples,
     generations: input.generations === 1 ? 1 : 2,
@@ -738,6 +731,7 @@ async function route(action, input) {
         name: r.name,
         path: r.path,
         blob: r.blob,
+        snapshotSha256: r.snapshotSha256,
         kind: r.kind || 'unique',
         size: r.size,
         repeated: r.repeated,

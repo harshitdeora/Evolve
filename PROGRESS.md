@@ -1,5 +1,9 @@
 # Progress
 
+## Snapshot integrity and CI dependencies (2026-12-21)
+
+Use isomorphic-git for Git object identifiers, an independent SHA-256 snapshot digest for new runs, system-generated workload seeds and explicit executable paths for Git and the offline preparation demo. The Linux CI runner uses hash-pinned Python wheels. The automatic quality gate remains unchanged.
+
 ## Main gate follow-up (2026-12-21)
 
 The automatic analysis on 4a00aef cleared the reliability failures but reported a filesystem issue. The database now uses an absolute literal path without a separate filesystem probe. The duplicate CI scanner lacked credentials. With no scanner token the main push job now waits for SonarCloud automatic analysis, looks up the exact SHA and requires OK for that analysis ID. Missing, stale or failing results cannot pass. All 15 database tests and two gate tests passed locally. Live recovery also passed on 4a00aef.

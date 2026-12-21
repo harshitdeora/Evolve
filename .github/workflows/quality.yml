@@ -19,7 +19,7 @@ jobs:
           python-version: '3.12'
       - name: Install test dependencies
         run: |
-          python -m pip install --only-binary=:all: coverage==7.10.7 z3-solver==4.15.3.0 -r verification/requirements.txt
+          python -m pip install --only-binary=:all: --require-hashes -r verification/ci-requirements.txt
       - name: Run Python tests and create coverage report
         run: |
           coverage run --source=engine,database,backend,sandbox,verification,learning,reporting,discovery,benchmarks,integrations,mutations,immune,pipeline,workloads,selection,islands,cli,validation,profiling -m unittest discover -s tests/engine -v
