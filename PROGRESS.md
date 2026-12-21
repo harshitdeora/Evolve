@@ -1,5 +1,9 @@
 # Progress
 
+## Main gate follow-up (2026-12-21)
+
+The automatic analysis on 4a00aef cleared the reliability failures but reported a filesystem issue. The database now uses an absolute literal path without a separate filesystem probe. The duplicate CI scanner lacked credentials. With no scanner token the main push job now waits for SonarCloud automatic analysis, looks up the exact SHA and requires OK for that analysis ID. Missing, stale or failing results cannot pass. All 15 database tests and two gate tests passed locally. Live recovery also passed on 4a00aef.
+
 ## Multi-repository website runs (2026-12-21)
 
 - Added commit-pinned Git tree access with GitHub API fallback, inventory, bounded Python ranking and discovery, integer reductions, JS/TS/JSX/TSX/JSON compaction and byte-verified gzip. The single-page UI controls resource limits, parallel parents, repeat rounds, memory, equivalence checks, comparisons, reports and downloads. See README for the supported contracts.

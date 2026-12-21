@@ -18,7 +18,7 @@ jobs:
         with:
           python-version: '3.12'
       - name: Install test dependencies
-        run: python -m pip install coverage -r verification/requirements.txt
+        run: python -m pip install --only-binary=:all: coverage==7.10.7 z3-solver==4.15.3.0 -r verification/requirements.txt
       - name: Run Python tests and create coverage report
         run: |
           coverage run --source=engine,database,backend,sandbox,verification,learning,reporting,discovery,benchmarks,integrations,mutations,immune,pipeline,workloads,selection,islands,cli,validation,profiling -m unittest discover -s tests/engine -v
@@ -45,8 +45,17 @@ jobs:
           coverage run --append --source=engine,database,backend,sandbox,verification,learning,reporting,discovery,benchmarks,integrations,mutations,immune,pipeline,workloads,selection,islands,cli,validation,profiling -m unittest discover -s tests/profiling -v
           coverage run --append --source=engine,database,backend,sandbox,verification,learning,reporting,discovery,benchmarks,integrations,mutations,immune,pipeline,workloads,selection,islands,cli,validation,profiling -m unittest discover -s tests/scripts -v
           coverage xml
+      - name: Detect SonarQube Cloud configuration
+        id: sonar
+        env:
+          SONAR_TOKEN: ${{ secrets.SONAR_TOKEN }}
+        run: |
+          if [ -n "$SONAR_TOKEN" ]; then echo "configured=true" >> "$GITHUB_OUTPUT"; fi
+      - name: Require automatic SonarQube Cloud gate for the pushed revision
+        if: github.event_name == 'push' && steps.sonar.outputs.configured != 'true'
+        run: python scripts/check_main_gate.py
       - name: SonarQube Cloud
-        if: github.event_name != 'pull_request' || github.event.pull_request.head.repo.fork == false
+        if: steps.sonar.outputs.configured == 'true'
         uses: SonarSource/sonarqube-scan-action@c7ee0f9df90b7aa20e8dcf9695dcfe2e7da5b4f2 # v7.2.1
         env:
           SONAR_TOKEN: ${{ secrets.SONAR_TOKEN }}

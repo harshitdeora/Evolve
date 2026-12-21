@@ -19,11 +19,10 @@ def open_database(path: str | Path, *, timeout: int) -> sqlite3.Connection:
         return sqlite3.connect(":memory:", timeout=timeout)
     if not name or name.lower().startswith("file:") or "\x00" in name:
         raise ValueError("Expected a database file path")
-    target = Path(name).resolve()
+    target = Path(name).absolute()
     if target.drive.startswith("\\\\") or any(":" in part for part in target.parts[1:]):
         raise ValueError("Expected a local database file")
-    if target.exists() and not target.is_file():
-        raise ValueError("Expected a regular database file")
+    # Let SQLite open the path directly. A separate stat can race the open.
     return sqlite3.connect(target, timeout=timeout, uri=False)
 
 

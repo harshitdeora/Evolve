@@ -8,10 +8,12 @@ from database.store import Store
 
 class StoreTests(unittest.TestCase):
     def test_database_path_is_literal(self):
-        for path in ("file:test?mode=memory", "FILE::memory:", "", ".", "bad\0db"):
+        for path in ("file:test?mode=memory", "FILE::memory:", "", "bad\0db"):
             with self.assertRaises(ValueError):
                 Store(path)
         with tempfile.TemporaryDirectory() as directory:
+            with self.assertRaises(sqlite3.OperationalError):
+                Store(directory)
             path = Path(directory) / "test #1 %23.db"
             Store(path).close()
             self.assertTrue(path.is_file())
